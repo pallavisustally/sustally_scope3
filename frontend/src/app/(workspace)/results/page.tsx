@@ -12,7 +12,7 @@ import { formatReportingYear } from "@/lib/reporting-year";
 function StatusPill({ complete, total }: { complete: number; total: number }) {
   if (!total) return <span className="status-pill">No items</span>;
   if (complete === total) return <span className="status-pill" data-tone="ok">Complete</span>;
-  if (complete === 0) return <span className="status-pill" data-tone="warn">Not calculated</span>;
+  if (complete === 0) return <span className="status-pill" data-tone="warn">Incomplete data</span>;
   return (
     <span className="status-pill" data-tone="warn">
       {complete}/{total} items
@@ -34,7 +34,7 @@ function CategoryWorking({ category }: { category: CategoryResult }) {
             {category.methodLabel} · {category.completeCount}/{category.items.length} items
           </span>
         </span>
-        <span className="results-num results-final">{formatTco2e(category.tco2e)} tCO₂e</span>
+        <span className="results-num results-final">{category.items.length > 0 && category.completeCount === 0 ? "Incomplete data" : `${formatTco2e(category.tco2e)} tCO₂e`}</span>
       </summary>
       <p className="results-formula">{category.methodFormula}</p>
       <div className="results-items">
@@ -52,7 +52,7 @@ function CategoryWorking({ category }: { category: CategoryResult }) {
                   </span>
                 ) : null}
               </p>
-              <p className="results-num">{formatTco2e(item.tco2e)} tCO₂e</p>
+              <p className="results-num" data-status={item.complete ? "complete" : "incomplete"}>{item.complete ? `${formatTco2e(item.tco2e)} tCO₂e` : "Incomplete data"}</p>
             </div>
             <ul>
               {item.steps.map((step) => (
@@ -167,12 +167,12 @@ export default function ResultsPage() {
       ) : !results.hasCalculableData ? (
         <div className="form-alert mt-4" role="status">
           <p className="font-semibold">No item is complete enough to calculate yet.</p>
-          <p>Fill required activity fields and bind an emission factor. Results stay at 0 until then.</p>
+          <p>Fill required activity fields and bind an emission factor. Missing information is not counted as zero.</p>
         </div>
       ) : incomplete.length ? (
         <div className="form-alert mt-4" role="status">
           <p className="font-semibold">
-            {incomplete.length} item{incomplete.length === 1 ? "" : "s"} still at 0 tCO₂e
+            {incomplete.length} item{incomplete.length === 1 ? "" : "s"} with incomplete data
           </p>
           <ul>
             {incomplete.slice(0, 6).map((row) => (
@@ -219,7 +219,7 @@ export default function ResultsPage() {
                         {formatShare(category.share)}
                       </div>
                     </td>
-                    <td className="results-num results-final">{formatTco2e(category.tco2e)}</td>
+                    <td className="results-num results-final">{category.items.length > 0 && category.completeCount === 0 ? "Incomplete data" : formatTco2e(category.tco2e)}</td>
                   </tr>
                 ))}
               </tbody>

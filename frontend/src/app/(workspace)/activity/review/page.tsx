@@ -97,7 +97,7 @@ export default function ReviewPage() {
                             </dl>
                             {itemResult && !itemResult.complete ? (
                               <p className="mt-3 text-[13px] text-[var(--muted)]">
-                                Incomplete: {itemResult.missing.join(", ")}.
+                                Incomplete data: {itemResult.missing.join(", ")}. Missing values are not treated as zero.
                               </p>
                             ) : null}
                           </div>
@@ -114,7 +114,7 @@ export default function ReviewPage() {
           Calculated emissions: {formatTco2e(results.totalTco2e)} tCO₂e from {results.completeItems} complete
           {results.completeItems === 1 ? " item" : " items"}
           {results.totalItems !== results.completeItems
-            ? ` · ${results.totalItems - results.completeItems} still missing required inputs`
+            ? ` · ${results.totalItems - results.completeItems} with incomplete data`
             : ""}
           .
         </p>

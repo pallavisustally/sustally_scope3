@@ -1,4 +1,5 @@
 import { fieldsFor, itemLabel } from "@/data/fields";
+import { wasteCalculationGaps } from "@/data/waste";
 import { formulaFor } from "@/data/formulas";
 import { EMISSION_FACTORS, SCOPE3_CATEGORIES, type EmissionFactor } from "@/data/protocol";
 import { aggregateDqa, dqaPercent, scoreItemDqa, type DqaScores } from "@/lib/data-quality";
@@ -514,8 +515,14 @@ export function calculateItem(
   ctx: CalcContext = { catalog: EMISSION_FACTORS, reportingYear: "", hq: "" },
 ): ItemResult {
   const missing = requiredFieldGaps(categoryId, method, item.values);
-  const factor = factorById(item.factorId, ctx.catalog);
+  const lookedUp = factorById(item.factorId, ctx.catalog);
   const secondaryFactor = factorById(item.secondaryFactorId, ctx.catalog);
+  const wasteGaps = categoryId === 5 ? wasteCalculationGaps(item.values, lookedUp) : [];
+  let factor = lookedUp;
+  if (wasteGaps.length) {
+    missing.push(...wasteGaps);
+    factor = undefined;
+  }
   const biogenicTco2e = 0;
   let tco2e = 0;
   let supplierTco2e = 0;
@@ -533,7 +540,7 @@ export function calculateItem(
     quantity = 1;
     steps = hybrid.steps;
   } else {
-    if (needsFactor(categoryId, method) && !factor) missing.push("Emission factor");
+    if (!wasteGaps.length && needsFactor(categoryId, method) && !factor) missing.push("Emission factor");
     quantity = quantityForItem(categoryId, method, item.values, factor, missing);
     if (quantity != null && factor && isSpendFactor(factor.unit) && activityIsMonetary(categoryId, method)) {
       const converted = applySpend(quantity, item.values, factor, ctx, missing);
@@ -567,7 +574,7 @@ export function calculateItem(
     tco2e = 0;
     supplierTco2e = 0;
     secondaryTco2e = 0;
-    steps = [`Not calculated: ${uniqueMissing.join(", ") || "missing inputs"}`];
+    steps = [`Incomplete data: ${uniqueMissing.join(", ") || "missing inputs"}`];
   }
   const requiredCount = fieldsFor(categoryId, method, item.values).filter((field) => field.required && !field.optional).length;
   const supplierVerified = isSupplierVerified(item.values);

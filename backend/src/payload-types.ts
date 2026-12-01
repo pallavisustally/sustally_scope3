@@ -237,6 +237,16 @@ export interface ActivityItem {
   unit?: string | null;
   spend?: string | null;
   supplier?: string | null;
+  wasteCategory?: string | null;
+  wasteSubcategory?: string | null;
+  customWasteType?: string | null;
+  treatmentMethod?: string | null;
+  treatmentStatus?: string | null;
+  vendorName?: string | null;
+  vendorEmail?: string | null;
+  emissionFactorValue?: string | null;
+  emissionFactorUnit?: string | null;
+  emissionFactorSource?: string | null;
   values?:
     | {
         [k: string]: unknown;
@@ -264,6 +274,24 @@ export interface EmissionFactor {
   factorType?: string | null;
   origin?: ('primary' | 'secondary') | null;
   categories?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  wasteCategories?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  treatmentMethods?:
     | {
         [k: string]: unknown;
       }
@@ -590,6 +618,16 @@ export interface ActivityItemsSelect<T extends boolean = true> {
   unit?: T;
   spend?: T;
   supplier?: T;
+  wasteCategory?: T;
+  wasteSubcategory?: T;
+  customWasteType?: T;
+  treatmentMethod?: T;
+  treatmentStatus?: T;
+  vendorName?: T;
+  vendorEmail?: T;
+  emissionFactorValue?: T;
+  emissionFactorUnit?: T;
+  emissionFactorSource?: T;
   values?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -608,6 +646,8 @@ export interface EmissionFactorsSelect<T extends boolean = true> {
   factorType?: T;
   origin?: T;
   categories?: T;
+  wasteCategories?: T;
+  treatmentMethods?: T;
   updatedAt?: T;
   createdAt?: T;
 }

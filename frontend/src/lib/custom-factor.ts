@@ -12,6 +12,8 @@ export type CustomFactorDraft = {
   year: string;
   region: string;
   type: string;
+  wasteCategory?: string;
+  treatmentMethod?: string;
 };
 
 export function customFactorId(itemId: string, slot: "supplier" | "secondary" = "supplier") {
@@ -38,6 +40,8 @@ export function parseCustomFactor(raw: string | undefined, id: string, categoryI
       region: String(parsed.region ?? "").trim(),
       type: String(parsed.type ?? "").trim() || "Custom",
       categories: [categoryId],
+      wasteCategory: String(parsed.wasteCategory ?? "").trim(),
+      treatmentMethod: String(parsed.treatmentMethod ?? "").trim(),
     };
   } catch {
     return null;
@@ -52,6 +56,8 @@ export function serializeCustomFactor(draft: CustomFactorDraft) {
     year: draft.year.trim(),
     region: draft.region.trim(),
     type: draft.type.trim(),
+    wasteCategory: draft.wasteCategory?.trim() ?? "",
+    treatmentMethod: draft.treatmentMethod?.trim() ?? "",
   });
 }
 

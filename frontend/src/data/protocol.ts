@@ -181,6 +181,10 @@ export type EmissionFactor = {
   region: string;
   type: string;
   categories: number[];
+  wasteCategories?: string[];
+  treatments?: string[];
+  wasteCategory?: string;
+  treatmentMethod?: string;
 };
 
 export const EMISSION_FACTORS: EmissionFactor[] = [
@@ -267,7 +271,7 @@ export function defaultFactorId(id: number, catalog: EmissionFactor[] = EMISSION
     2: "2",
     3: "c3-td",
     4: "c4-road",
-    5: "c5-landfill",
+    5: "",
     6: "c6-air",
     7: "c7-avg",
     8: "c8-office",
@@ -279,6 +283,7 @@ export function defaultFactorId(id: number, catalog: EmissionFactor[] = EMISSION
     14: "c8-office",
     15: "c15-mfg",
   };
+  if (Object.prototype.hasOwnProperty.call(preferred, id) && !preferred[id]) return "";
   return preferred[id] ?? factorsForCategory(id, catalog)[0]?.id ?? catalog[0]?.id ?? "";
 }
 

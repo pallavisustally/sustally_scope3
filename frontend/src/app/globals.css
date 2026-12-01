@@ -830,6 +830,17 @@ button, input, select, textarea {
   color: oklch(54% 0.17 25);
 }
 
+.field-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.field-note[data-status="incomplete"] {
+  color: oklch(42% 0.09 55);
+}
+
 .req {
   margin-left: 3px;
   color: oklch(54% 0.17 25);
@@ -887,6 +898,36 @@ button, input, select, textarea {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  width: 100%;
+  padding-right: 72px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  background: var(--surface-2);
 }
 
 .account-wrap {

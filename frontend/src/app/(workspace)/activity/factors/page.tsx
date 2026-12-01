@@ -6,6 +6,7 @@ import { useInventory } from "@/components/InventoryProvider";
 import { FooterNav, NoSelectedCategories, PageIntro } from "@/components/PageBits";
 import { itemLabel } from "@/data/fields";
 import { factorsForCategory, includedCategories } from "@/data/protocol";
+import { factorsForWasteItem, hydrateWasteValues, isReportedTreatment } from "@/data/waste";
 import { factorsForCommuteItem } from "@/lib/commute-survey";
 import { factorsForTravelItem } from "@/lib/business-travel";
 import {
@@ -122,7 +123,9 @@ function FactorsPageInner() {
         ? factorsForCommuteItem(entry?.method || "", selectedItem.values.mode || "", factors)
         : category.id === 6 && selectedItem
           ? factorsForTravelItem(entry?.method || "", selectedItem.values, factors)
-          : factorsForCategory(category.id, factors)
+          : category.id === 5 && selectedItem
+            ? factorsForWasteItem(hydrateWasteValues(selectedItem.values), factors, selectedItem.id)
+            : factorsForCategory(category.id, factors)
       : [];
     const needle = query.trim().toLowerCase();
     if (!needle) return list;
@@ -135,6 +138,7 @@ function FactorsPageInner() {
   const categoryHref = category ? `/activity?cat=${category.id}` : "/activity";
   const bind = (factorId: string) => {
     if (!selectedItem || !category) return;
+    if (category.id === 5 && !rows.some((row) => row.id === factorId)) return;
     if (hybrid && slot === "secondary") {
       setSecondaryFactor(category.id, selectedItem.id, factorId);
       return;
@@ -148,8 +152,14 @@ function FactorsPageInner() {
       setDraftError("Enter a factor value and unit.");
       return;
     }
+    const waste = category.id === 5 ? hydrateWasteValues(selectedItem.values) : undefined;
+    if (waste && !isReportedTreatment(waste.treatmentMethod)) {
+      setDraftError("Select a reported treatment method before entering a factor. Leave treatment blank when the source does not disclose it.");
+      return;
+    }
+    const stamped = waste ? { ...draft, wasteCategory: waste.wasteCategory, treatmentMethod: waste.treatmentMethod } : draft;
     const id = customFactorId(selectedItem.id, slot);
-    const extra = { [customFactorKey(slot)]: serializeCustomFactor(draft) };
+    const extra = { [customFactorKey(slot)]: serializeCustomFactor(stamped) };
     if (hybrid && slot === "secondary") {
       setSecondaryFactor(category.id, selectedItem.id, id, extra);
     } else {
@@ -162,8 +172,8 @@ function FactorsPageInner() {
   if (!category) return <NoSelectedCategories />;
   if (!entry) return null;
   const needsBoundFactor = methodNeedsFactor(category.id, entry.method);
-  const ready = factorsReady(entry, category.id);
-  const gaps = factorGaps(entry, category.id);
+  const ready = factorsReady(entry, category.id, factors);
+  const gaps = factorGaps(entry, category.id, factors);
   const secondaryMissing = hybrid && needs.secondary && Boolean(selectedFactor) && !selectedSecondary;
 
   return (

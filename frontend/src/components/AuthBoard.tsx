@@ -15,6 +15,46 @@ function field(form: FormData, name: string) {
   return String(form.get(name) || "").trim();
 }
 
+function PasswordField({
+  id,
+  name,
+  label,
+  autoComplete,
+  minLength,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  autoComplete: string;
+  minLength?: number;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="password-field">
+        <input
+          id={id}
+          name={name}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          minLength={minLength}
+          required
+        />
+        <button
+          type="button"
+          className="password-toggle"
+          aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
+          aria-pressed={visible}
+          onClick={() => setVisible((current) => !current)}
+        >
+          {visible ? "Hide" : "Show"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 async function postAuth(url: string, body: Record<string, string>) {
   return fetch(url, {
     method: "POST",
@@ -156,13 +196,11 @@ export function AuthBoard() {
                 <label htmlFor="phone">Phone number</label>
                 <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="e.g. +91 98765 43210" required />
               </div>
-              <div className="field mt-4">
-                <label htmlFor="password">Password</label>
-                <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+              <div className="mt-4">
+                <PasswordField id="password" name="password" label="Password" autoComplete="new-password" minLength={8} />
               </div>
-              <div className="field mt-4">
-                <label htmlFor="confirm">Confirm password</label>
-                <input id="confirm" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+              <div className="mt-4">
+                <PasswordField id="confirm" name="confirm" label="Confirm password" autoComplete="new-password" minLength={8} />
               </div>
             </>
           ) : mode === "forgot" ? (
@@ -176,9 +214,8 @@ export function AuthBoard() {
                 <label htmlFor="identifier">Email or phone number</label>
                 <input id="identifier" name="identifier" autoComplete="username" placeholder="Email or phone" required />
               </div>
-              <div className="field mt-4">
-                <label htmlFor="password">Password</label>
-                <input id="password" name="password" type="password" autoComplete="current-password" required />
+              <div className="mt-4">
+                <PasswordField id="password" name="password" label="Password" autoComplete="current-password" />
               </div>
             </>
           )}

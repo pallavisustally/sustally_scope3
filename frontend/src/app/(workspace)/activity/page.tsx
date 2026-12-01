@@ -10,7 +10,15 @@ import { SupplierVerifyActions } from "@/components/SupplierVerifyActions";
 import { useInventory } from "@/components/InventoryProvider";
 import { FooterNav, NoSelectedCategories, PageIntro } from "@/components/PageBits";
 import { fieldsFor, itemLabel } from "@/data/fields";
-import { includedCategories } from "@/data/protocol";
+import { includedCategories, type EmissionFactor } from "@/data/protocol";
+import {
+  findWasteFactor,
+  hydrateWasteValues,
+  isWasteFactorCompatible,
+  wasteCalculationGaps,
+  wasteHydrationPatch,
+  wasteValuesAfterChange,
+} from "@/data/waste";
 import { travelFactorIdFor } from "@/lib/business-travel";
 import { activityErrorSummary, activityHasErrors, factorGaps, factorsReady, validateItemValues } from "@/lib/validate-activity";
 
@@ -30,7 +38,7 @@ function ActivityPageInner() {
 }
 
 function ActivityForm({ requestedId }: { requestedId: number }) {
-  const { state, setActiveCategory, setCategoryMethod, setItemFactor, updateItemValues, addItem, removeItem, markCategoryStep } =
+  const { state, factors, setActiveCategory, setCategoryMethod, setItemFactor, updateItemValues, addItem, removeItem, markCategoryStep } =
     useInventory();
   const selected = includedCategories(state.categories);
   const [showErrors, setShowErrors] = useState(false);
@@ -40,6 +48,19 @@ function ActivityForm({ requestedId }: { requestedId: number }) {
       setActiveCategory(requestedId);
     }
   }, [requestedId, selected, setActiveCategory, state.activeCategoryId]);
+
+  useEffect(() => {
+    const current = state.entries[requestedId];
+    if (requestedId !== 5 || !current) return;
+    for (const item of current.items) {
+      const patch = wasteHydrationPatch(item.values);
+      if (patch) updateItemValues(5, item.id, patch);
+      const values = patch ? { ...item.values, ...patch } : item.values;
+      const factor = findWasteFactor(item.factorId, values, factors);
+      const unitOptions = values.unit?.trim() ? undefined : { ignoreMissingUnit: true as const };
+      if (item.factorId && (!factor || !isWasteFactorCompatible(factor, values, unitOptions))) setItemFactor(5, item.id, "");
+    }
+  }, [factors, requestedId, setItemFactor, state.entries, updateItemValues]);
 
   useEffect(() => {
     const current = state.entries[requestedId];
@@ -63,15 +84,16 @@ function ActivityForm({ requestedId }: { requestedId: number }) {
   if (!category) return <NoSelectedCategories />;
   const entry = state.entries[category.id];
   if (!entry) return null;
-  const itemErrors = entry.items.map((item) =>
-    validateItemValues(fieldsFor(category.id, entry.method, item.values), item.values, entry.method),
-  );
+  const itemErrors = entry.items.map((item) => {
+    const values = category.id === 5 ? hydrateWasteValues(item.values) : item.values;
+    return validateItemValues(fieldsFor(category.id, entry.method, values), values, entry.method);
+  });
   const hasErrors = activityHasErrors(category.id, entry.method, entry.items);
   const alerts = [
     ...activityErrorSummary(category.id, entry.method, entry.items),
-    ...(showErrors ? factorGaps(entry, category.id) : []),
+    ...(showErrors ? factorGaps(entry, category.id, factors) : []),
   ];
-  const readyFactors = factorsReady(entry, category.id);
+  const readyFactors = factorsReady(entry, category.id, factors);
 
   return (
     <>
@@ -81,7 +103,9 @@ function ActivityForm({ requestedId }: { requestedId: number }) {
         body={
           category.id === 6
             ? "Travel mode is required. Distance-based air travel also needs haul length and cabin class. The emission factor follows the mode, or you can enter your own."
-            : "Fields marked with * are required for calculation. Example text in fields is a hint only. Choose an emission factor on each item, or enter your own. Save stays locked until required fields and a factor are valid. For supplier-specific or hybrid data, add a supplier email to send a confirmation."
+            : category.id === 5
+              ? "Add a row for each waste stream. Pick a category and, when you know it, a subcategory. Leave treatment blank when the source document does not report it. Only emission factors that match the waste type and treatment method can be selected. Missing treatment or a compatible factor stays incomplete and is not calculated as zero."
+              : "Fields marked with * are required for calculation. Example text in fields is a hint only. Choose an emission factor on each item, or enter your own. Save stays locked until required fields and a factor are valid. For supplier-specific or hybrid data, add a supplier email to send a confirmation."
         }
       />
       <div className="panel">
@@ -127,11 +151,22 @@ function ActivityForm({ requestedId }: { requestedId: number }) {
                 ) : null}
               </div>
               <div className="grid gap-5 md:grid-cols-2">
-                {fieldsFor(category.id, entry.method, item.values).map((field) => {
+                {fieldsFor(category.id, entry.method, category.id === 5 ? hydrateWasteValues(item.values) : item.values).map((field) => {
                   const inputId = `${item.id}-${field.id}`;
-                  const value = item.values[field.id] ?? "";
+                  const shownValues = category.id === 5 ? hydrateWasteValues(item.values) : item.values;
+                  const value = shownValues[field.id] ?? "";
                   const error = showErrors ? itemErrors[index]?.[field.id] : undefined;
                   const onChange = (next: string) => {
+                    if (category.id === 5 && ["wasteCategory", "wasteSubcategory", "customWasteType", "treatmentMethod", "unit"].includes(field.id)) {
+                      const nextValues = wasteValuesAfterChange(shownValues, field.id, next);
+                      updateItemValues(category.id, item.id, nextValues);
+                      const factor = findWasteFactor(item.factorId, nextValues, factors);
+                      const unitOptions = nextValues.unit?.trim() ? undefined : { ignoreMissingUnit: true as const };
+                      if (item.factorId && (!factor || !isWasteFactorCompatible(factor, nextValues, unitOptions))) {
+                        setItemFactor(category.id, item.id, "");
+                      }
+                      return;
+                    }
                     updateItemValues(category.id, item.id, { [field.id]: next });
                     if (category.id !== 6 || !["mode", "haulLength", "cabinClass", "fuelType"].includes(field.id)) return;
                     const factorId = travelFactorIdFor({
@@ -156,6 +191,9 @@ function ActivityForm({ requestedId }: { requestedId: number }) {
                 })}
               </div>
               <ItemFactorSelect categoryId={category.id} itemId={item.id} method={entry.method} showErrors={showErrors} />
+              {category.id === 5 ? (
+                <WasteItemStatus values={hydrateWasteValues(item.values)} factorId={item.factorId} factors={factors} />
+              ) : null}
               <SupplierVerifyActions categoryId={category.id} itemId={item.id} method={entry.method} />
             </article>
           ))}
@@ -180,5 +218,26 @@ function ActivityForm({ requestedId }: { requestedId: number }) {
         }}
       />
     </>
+  );
+}
+
+function WasteItemStatus({
+  values,
+  factorId,
+  factors,
+}: {
+  values: Record<string, string>;
+  factorId: string;
+  factors: EmissionFactor[];
+}) {
+  const started = Boolean(values.wasteCategory || values.quantity || values.wasteType);
+  if (!started) return null;
+  const factor = findWasteFactor(factorId, values, factors);
+  const missing = wasteCalculationGaps(values, factor);
+  if (!missing.length) return null;
+  return (
+    <p className="field-note" data-status="incomplete">
+      Incomplete data: {missing.join(", ")}. This row is not calculated as zero.
+    </p>
   );
 }

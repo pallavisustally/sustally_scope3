@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useInventory } from "@/components/InventoryProvider";
 import { factorsForCategory, type EmissionFactor } from "@/data/protocol";
+import { factorsForWasteItem, hydrateWasteValues, isReportedTreatment } from "@/data/waste";
 import { commuteModeLabel, factorsForCommuteItem } from "@/lib/commute-survey";
 import { factorsForTravelItem } from "@/lib/business-travel";
 import {
@@ -30,17 +31,22 @@ export function ItemFactorSelect({
   const item = entry?.items.find((row) => row.id === itemId);
   if (!entry || !item || !methodNeedsFactor(categoryId, method)) return null;
 
+  const wasteValues = categoryId === 5 ? hydrateWasteValues(item.values) : item.values;
   const catalog =
     categoryId === 7
       ? factorsForCommuteItem(method, item.values.mode || "", factors)
       : categoryId === 6
         ? factorsForTravelItem(method, item.values, factors)
-        : factorsForCategory(categoryId, factors);
-  const selectedId = item.factorId;
+        : categoryId === 5
+          ? factorsForWasteItem(wasteValues, factors, item.id)
+          : factorsForCategory(categoryId, factors);
+  const selectedId = categoryId === 5 && !catalog.some((row) => row.id === item.factorId) ? "" : item.factorId;
   const rows =
-    selectedId && !catalog.some((row) => row.id === selectedId)
-      ? [...catalog, ...factors.filter((row) => row.id === selectedId)]
-      : catalog;
+    categoryId === 5
+      ? catalog
+      : selectedId && !catalog.some((row) => row.id === selectedId)
+        ? [...catalog, ...factors.filter((row) => row.id === selectedId)]
+        : catalog;
   const hybrid = method === "hybrid";
   const needs = hybrid ? hybridFactorNeeds(item) : { supplier: true, secondary: false };
   const openCustom = (slot: "supplier" | "secondary") => {
@@ -51,23 +57,39 @@ export function ItemFactorSelect({
       ? `Emission factor for ${commuteModeLabel(item.values.mode)}`
       : categoryId === 6 && item.values.mode
         ? `Emission factor for ${item.values.mode}`
-        : hybrid
-          ? "Supplier-specific emission factor"
-          : "Emission factor";
+        : categoryId === 5
+          ? "Emission factor for this waste type and treatment"
+          : hybrid
+            ? "Supplier-specific emission factor"
+            : "Emission factor";
+  const wasteBlocked = categoryId === 5 && !isReportedTreatment(wasteValues.treatmentMethod);
 
   return (
     <div className="item-factor-block" data-compact={compact ? "true" : "false"}>
-      {needs.supplier ? (
+      {needs.supplier && !wasteBlocked ? (
         <FactorDropdown
           id={`${itemId}-factor`}
           label={factorLabel}
-          value={item.factorId}
+          value={selectedId}
           options={rows}
           compact={compact}
-          invalid={Boolean(showErrors && !item.factorId)}
-          onSelect={(factorId) => setItemFactor(categoryId, itemId, factorId)}
+          invalid={Boolean(showErrors && !selectedId && (categoryId !== 5 || isReportedTreatment(wasteValues.treatmentMethod)))}
+          onSelect={(factorId) => {
+            if (categoryId === 5 && !rows.some((row) => row.id === factorId)) return;
+            setItemFactor(categoryId, itemId, factorId);
+          }}
           onCustom={() => openCustom("supplier")}
+          emptyHint={
+            categoryId === 5 && !rows.length
+              ? "No published factor matches this waste type and treatment method. Enter your own, with its unit and source."
+              : undefined
+          }
         />
+      ) : null}
+      {wasteBlocked ? (
+        <p className="field-note">
+          Treatment is not reported, so no emission factor is applied. Leave it blank rather than guessing. This item stays incomplete and is not calculated as zero.
+        </p>
       ) : null}
       {needs.secondary ? (
         <FactorDropdown
@@ -94,6 +116,7 @@ function FactorDropdown({
   invalid,
   onSelect,
   onCustom,
+  emptyHint,
 }: {
   id: string;
   label: string;
@@ -103,6 +126,7 @@ function FactorDropdown({
   invalid?: boolean;
   onSelect: (factorId: string) => void;
   onCustom: () => void;
+  emptyHint?: string;
 }) {
   const selected = options.find((row) => row.id === value);
   return (
@@ -137,6 +161,16 @@ function FactorDropdown({
         {value && !selected ? <option value={value}>{value}</option> : null}
         <option value={CUSTOM_FACTOR_OPTION}>Enter your own emission factor</option>
       </select>
+      {selected ? (
+        <p className="field-note">
+          {selected.factor} {selected.unit}
+          {selected.source ? ` · ${selected.source}` : ""}
+          {selected.year ? ` (${selected.year})` : ""}
+          {selected.region ? ` · ${selected.region}` : ""}
+        </p>
+      ) : emptyHint ? (
+        <p className="field-note">{emptyHint}</p>
+      ) : null}
       {invalid ? <p className="field-error">Select an emission factor, or enter your own.</p> : null}
     </div>
   );

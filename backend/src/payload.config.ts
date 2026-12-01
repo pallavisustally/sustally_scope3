@@ -16,6 +16,7 @@ import { Reports } from "./collections/Reports";
 import { CommuteSurveys } from "./collections/CommuteSurveys";
 import { CommuteResponses } from "./collections/CommuteResponses";
 import { SupplierVerifications } from "./collections/SupplierVerifications";
+import { migrateWasteActivityRecords } from "./lib/waste-activity";
 import { seedEmissionFactors } from "./seed";
 
 const filename = fileURLToPath(import.meta.url);
@@ -79,5 +80,6 @@ export default buildConfig({
   sharp,
   async onInit(payload) {
     await seedEmissionFactors(payload);
+    await migrateWasteActivityRecords(payload);
   },
 });

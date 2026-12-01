@@ -28,5 +28,7 @@ export const EmissionFactors: CollectionConfig = {
       defaultValue: "secondary",
     },
     { name: "categories", type: "json" },
+    { name: "wasteCategories", type: "json" },
+    { name: "treatmentMethods", type: "json" },
   ],
 };

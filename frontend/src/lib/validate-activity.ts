@@ -1,4 +1,7 @@
 import { type ActivityField, fieldsFor, isYearField, itemLabel } from "@/data/fields";
+import { findWasteFactor, hydrateWasteValues, isReportedTreatment, isWasteFactorCompatible } from "@/data/waste";
+import type { EmissionFactor } from "@/data/protocol";
+import { EMISSION_FACTORS } from "@/data/protocol";
 import type { ActivityItem, CategoryEntry } from "@/lib/inventory-types";
 import { parseAmount } from "@/lib/numbers";
 import { reportingYearStart } from "@/lib/reporting-year";
@@ -48,6 +51,7 @@ const TEXT_FIELDS = new Set([
   "origin",
   "destination",
   "treatmentProvider",
+  "customWasteType",
   "assetName",
   "lessorName",
   "siteName",
@@ -163,8 +167,16 @@ export function methodNeedsFactor(categoryId: number, method: string) {
   return !(categoryId === 15 && method === "investment-specific");
 }
 
-export function factorsReady(entry: CategoryEntry, categoryId?: number) {
+function wasteFactorReady(item: ActivityItem, catalog: EmissionFactor[]) {
+  const values = hydrateWasteValues(item.values);
+  if (!isReportedTreatment(values.treatmentMethod)) return true;
+  const factor = findWasteFactor(item.factorId, values, catalog);
+  return Boolean(factor && isWasteFactorCompatible(factor, values));
+}
+
+export function factorsReady(entry: CategoryEntry, categoryId?: number, catalog: EmissionFactor[] = EMISSION_FACTORS) {
   if (categoryId != null && !methodNeedsFactor(categoryId, entry.method)) return true;
+  if (categoryId === 5) return entry.items.every((item) => wasteFactorReady(item, catalog));
   if (entry.method !== "hybrid") return entry.items.every((item) => Boolean(item.factorId));
   return entry.items.every((item) => {
     const needs = hybridFactorNeeds(item);
@@ -174,8 +186,19 @@ export function factorsReady(entry: CategoryEntry, categoryId?: number) {
   });
 }
 
-export function factorGaps(entry: CategoryEntry, categoryId?: number) {
+export function factorGaps(entry: CategoryEntry, categoryId?: number, catalog: EmissionFactor[] = EMISSION_FACTORS) {
   if (categoryId != null && !methodNeedsFactor(categoryId, entry.method)) return [];
+  if (categoryId === 5) {
+    return entry.items.flatMap((item) => {
+      const values = hydrateWasteValues(item.values);
+      if (!isReportedTreatment(values.treatmentMethod)) return [];
+      const factor = findWasteFactor(item.factorId, values, catalog);
+      if (factor && isWasteFactorCompatible(factor, values)) return [];
+      const name = itemLabel(values);
+      const label = name && name !== "Untitled item" ? name : "This waste item";
+      return [`${label} needs a compatible emission factor for this waste type and treatment method`];
+    });
+  }
   return entry.items.flatMap((item, index) => {
     const missing: string[] = [];
     if (entry.method === "hybrid") {

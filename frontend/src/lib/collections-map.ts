@@ -1,4 +1,5 @@
 import { itemLabel } from "@/data/fields";
+import { hydrateWasteValues } from "@/data/waste";
 import { SCOPE3_CATEGORIES, type Inclusion } from "@/data/protocol";
 import { emptyCategories, emptyInventory, makeEntry } from "@/lib/inventory-defaults";
 import { storedMethodItems } from "@/lib/inventory-method";
@@ -95,20 +96,30 @@ export function toCollectionDocs(
     })),
     "activity-items": Object.entries(state.entries).flatMap(([categoryId, entry]) =>
       storedMethodItems(entry).flatMap(({ method, items }) =>
-        items.map((item) => ({
-          id: item.id,
-          company: "current",
-          categoryId: Number(categoryId),
-          method,
-          factorId: item.factorId,
-          factorCodeSecondary: item.secondaryFactorId,
-          item: itemLabel(item.values),
-          quantity: item.values.quantity ?? item.values.energyQuantity ?? item.values.fuelQuantity ?? "",
-          unit: item.values.unit ?? item.values.energyUnit ?? item.values.fuelUnit ?? "",
-          spend: item.values.spend ?? "",
-          supplier: item.values.supplier ?? "",
-          values: { ...item.values, secondaryFactorId: item.secondaryFactorId, ...entrySteps(entry) },
-        })),
+        items.map((item) => {
+          const values = Number(categoryId) === 5 ? hydrateWasteValues(item.values) : item.values;
+          return {
+            id: item.id,
+            company: "current",
+            categoryId: Number(categoryId),
+            method,
+            factorId: item.factorId,
+            factorCodeSecondary: item.secondaryFactorId,
+            item: itemLabel(values),
+            quantity: values.quantity ?? values.energyQuantity ?? values.fuelQuantity ?? "",
+            unit: values.unit ?? values.energyUnit ?? values.fuelUnit ?? "",
+            spend: values.spend ?? "",
+            supplier: values.supplier ?? values.treatmentProvider ?? "",
+            wasteCategory: values.wasteCategory ?? "",
+            wasteSubcategory: values.wasteSubcategory ?? "",
+            customWasteType: values.customWasteType ?? "",
+            treatmentMethod: values.treatmentMethod ?? "",
+            treatmentStatus: values.treatmentStatus ?? "",
+            vendorName: values.treatmentProvider ?? "",
+            vendorEmail: values.supplierEmail ?? "",
+            values: { ...values, secondaryFactorId: item.secondaryFactorId, ...entrySteps(entry) },
+          };
+        }),
       ),
     ),
     "inventory-results": extras
@@ -171,6 +182,23 @@ export function stateFromPayload(input: {
     const method = text(row.method) || existing.method;
     const index = (existing.itemsByMethod?.[method]?.length ?? 0) + 1;
     const values = asRecord(row.values);
+    if (categoryId === 5) {
+      Object.assign(
+        values,
+        hydrateWasteValues({
+          ...values,
+          wasteCategory: values.wasteCategory || text(row.wasteCategory),
+          wasteSubcategory: values.wasteSubcategory || text(row.wasteSubcategory),
+          customWasteType: values.customWasteType || text(row.customWasteType),
+          treatmentMethod: values.treatmentMethod || text(row.treatmentMethod),
+          treatmentStatus: values.treatmentStatus || text(row.treatmentStatus),
+          treatmentProvider: values.treatmentProvider || text(row.vendorName),
+          supplierEmail: values.supplierEmail || text(row.vendorEmail),
+          quantity: values.quantity || text(row.quantity),
+          unit: values.unit || text(row.unit),
+        }),
+      );
+    }
     const activeMethod = text(values.__activeMethod);
     if (activeMethod) activeByCategory.set(categoryId, activeMethod);
     const source = text(row.commuteSource) || values.__commuteSource;

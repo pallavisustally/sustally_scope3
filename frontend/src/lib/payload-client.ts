@@ -100,7 +100,15 @@ function mapFactor(doc: Record<string, unknown>): EmissionFactor | null {
     region: typeof doc.region === "string" ? doc.region : "",
     type: typeof doc.factorType === "string" ? doc.factorType : typeof doc.type === "string" ? doc.type : "",
     categories,
+    wasteCategories: stringList(doc.wasteCategories),
+    treatments: stringList(doc.treatmentMethods),
   };
+}
+
+function stringList(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const rows = value.map((entry) => String(entry)).filter(Boolean);
+  return rows.length ? rows : undefined;
 }
 
 export function isCollectionSlug(value: string): value is CollectionSlug {
@@ -247,6 +255,13 @@ export async function saveInventory(next: Snapshot, ownerId: string) {
           unit: row.unit ?? "",
           spend: row.spend ?? "",
           supplier: row.supplier ?? "",
+          wasteCategory: row.wasteCategory ?? "",
+          wasteSubcategory: row.wasteSubcategory ?? "",
+          customWasteType: row.customWasteType ?? "",
+          treatmentMethod: row.treatmentMethod ?? "",
+          treatmentStatus: row.treatmentStatus ?? "",
+          vendorName: row.vendorName ?? "",
+          vendorEmail: row.vendorEmail ?? "",
           values: row.values ?? {},
         })),
       ),

@@ -1,3 +1,13 @@
+import {
+  CUSTOM_WASTE_CATEGORY,
+  TREATMENT_METHODS,
+  TREATMENT_STATUSES,
+  WASTE_CATEGORIES,
+  hydrateWasteValues,
+  needsCustomWaste,
+  subcategoriesFor,
+  wasteTypeLabel,
+} from "@/data/waste";
 import { formatReportingYear } from "@/lib/reporting-year";
 
 export type ActivityField = {
@@ -19,8 +29,6 @@ const ENERGY_UNITS = ["kWh", "MWh", "GJ", "Litres", "Kilograms", "Cubic metres"]
 const DISTANCE_UNITS = ["km", "tkm", "pkm", "miles"];
 const AREA_UNITS = ["m²", "sq ft"];
 const TRANSPORT_MODES = ["Road - HGV", "Road - van", "Rail", "Air", "Sea - container", "Inland waterway", "Pipeline"];
-const WASTE_TYPES = ["Mixed industrial", "Paper and cardboard", "Plastic", "Metal", "Organic", "Hazardous", "Construction", "Wastewater"];
-const TREATMENTS = ["Landfill", "Recycling", "Incineration", "Composting", "Anaerobic digestion", "Wastewater treatment"];
 const TRAVEL_MODES = ["Air", "Rail", "Car", "Bus", "Taxi", "Ferry"];
 
 function field(id: string, label: string, extra: Partial<ActivityField> = {}): ActivityField {
@@ -82,12 +90,15 @@ export const CATEGORY_FIELDS: Record<number, ActivityField[]> = {
     field("serviceType", "Service type", { type: "select", optional: true, options: ["Road freight", "Air freight", "Sea freight", "Rail freight", "Warehousing"], methods: ["spend-based"] }),
   ],
   5: [
-    field("wasteType", "Waste type", { type: "select", required: true, options: WASTE_TYPES }),
-    field("quantity", "Quantity", { required: true, placeholder: "e.g. 120" }),
+    field("wasteCategory", "Waste category", { type: "select", required: true, options: [...WASTE_CATEGORIES] }),
+    field("wasteSubcategory", "Waste subcategory", { type: "select", optional: true, options: [] }),
+    field("customWasteType", "Custom waste type", { required: true, placeholder: "Enter the waste type" }),
+    field("quantity", "Quantity", { required: true, placeholder: "e.g. 279.133535" }),
     field("unit", "Unit", { type: "select", required: true, options: ["Tonnes", "Kilograms", "Cubic metres"] }),
-    field("treatmentMethod", "Treatment method", { type: "select", optional: true, options: TREATMENTS, methods: ["supplier-specific", "waste-type"] }),
-    field("treatmentProvider", "Vendor name", { optional: true, methods: ["supplier-specific"], wide: true, placeholder: "e.g. waste vendor name" }),
-    field("supplierEmail", "Vendor email", { optional: true, methods: ["supplier-specific"], placeholder: "e.g. contact@vendor.com" }),
+    field("treatmentMethod", "Treatment method", { type: "select", optional: true, options: [...TREATMENT_METHODS] }),
+    field("treatmentStatus", "Treatment status", { type: "select", optional: true, options: [...TREATMENT_STATUSES] }),
+    field("treatmentProvider", "Vendor name", { optional: true, wide: true, placeholder: "e.g. waste vendor name" }),
+    field("supplierEmail", "Vendor email", { optional: true, placeholder: "e.g. contact@vendor.com" }),
   ],
   6: [
     field("item", "Travel activity", { required: true, placeholder: "e.g. Mumbai sales visits, annual conference" }),
@@ -185,7 +196,7 @@ export const CATEGORY_FIELDS: Record<number, ActivityField[]> = {
     field("productName", "Sold product or packaging", { required: true, placeholder: "e.g. Sold product and packaging" }),
     field("mass", "Mass at end of life", { required: true, placeholder: "e.g. 640" }),
     field("massUnit", "Mass unit", { type: "select", required: true, options: ["Tonnes", "Kilograms"] }),
-    field("treatmentMethod", "Treatment method", { type: "select", optional: true, options: TREATMENTS, methods: ["waste-type"] }),
+    field("treatmentMethod", "Treatment method", { type: "select", optional: true, options: [...TREATMENT_METHODS], methods: ["waste-type"] }),
     field("percentToTreatment", "Share to this treatment (%)", { required: true, methods: ["waste-type"], placeholder: "e.g. 40" }),
     field("eolRegion", "End-of-life region", { optional: true, methods: ["average-data"] }),
   ],
@@ -248,7 +259,33 @@ export function fieldsFor(categoryId: number, method: string, values?: Record<st
       }),
     );
   }
-  return [...rows, ...extras].filter((entry) => isFieldVisible(entry, values));
+  const visible = [...rows, ...extras].filter((entry) => isFieldVisible(entry, values));
+  if (categoryId !== 5) return visible;
+  const hydrated = hydrateWasteValues(values ?? {});
+  return visible.flatMap((entry) => {
+    if (entry.id === "wasteCategory") {
+      return [{ ...entry, options: withCurrent(WASTE_CATEGORIES, hydrated.wasteCategory) }];
+    }
+    if (entry.id === "wasteSubcategory") {
+      if (!hydrated.wasteCategory || hydrated.wasteCategory === CUSTOM_WASTE_CATEGORY) return [];
+      return [{ ...entry, options: withCurrent(subcategoriesFor(hydrated.wasteCategory), hydrated.wasteSubcategory) }];
+    }
+    if (entry.id === "customWasteType") return needsCustomWaste(hydrated) ? [entry] : [];
+    if (entry.id === "treatmentMethod") {
+      return [{ ...entry, options: withCurrent(TREATMENT_METHODS, hydrated.treatmentMethod) }];
+    }
+    if (entry.id === "treatmentStatus") {
+      return [{ ...entry, options: withCurrent(TREATMENT_STATUSES, hydrated.treatmentStatus) }];
+    }
+    return [entry];
+  });
+}
+
+function withCurrent(options: readonly string[], current: string | undefined) {
+  const list = [...options];
+  const value = current?.trim() ?? "";
+  if (value && !list.includes(value)) list.unshift(value);
+  return list;
 }
 
 export function blankValues(categoryId: number): Record<string, string> {
@@ -276,7 +313,7 @@ export function itemLabel(values: Record<string, string>) {
     values.productName ||
     values.assetName ||
     values.investeeName ||
-    values.wasteType ||
+    wasteTypeLabel(hydrateWasteValues(values)) ||
     values.energyCarrier ||
     values.franchiseType ||
     values.activityType ||

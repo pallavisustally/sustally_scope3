@@ -372,7 +372,7 @@ async function buildPdf(state: InventoryState, results: InventoryResult, include
     const completeness =
       results.totalItems === 0
         ? "No activity items have been entered yet."
-        : `${results.completeItems} of ${results.totalItems} activity items are complete. Incomplete items are counted as 0 tCO2e.`;
+        : `${results.completeItems} of ${results.totalItems} activity items are complete. Incomplete items are not calculated and are not counted as zero.`;
     const comparison = comparisonRows(results, options.priorYears, state.year);
     const previous = [...comparison].reverse().find((row) => !row.current);
     const yoy =
@@ -448,7 +448,7 @@ async function buildPdf(state: InventoryState, results: InventoryResult, include
         `${category.id}. ${category.name}`,
         item.label || "Untitled item",
         item.steps.join("; ") || "—",
-        item.complete ? formatTco2e(item.tco2e) : "0",
+        item.complete ? formatTco2e(item.tco2e) : "Incomplete data",
       ]),
     );
     if (!rows.length) {
@@ -466,7 +466,7 @@ async function buildPdf(state: InventoryState, results: InventoryResult, include
       doc,
       results.totalItems === 0
         ? "No activity items have been entered. Category totals stay at 0 tCO2e until required fields and an emission factor are present."
-        : `${results.completeItems} of ${results.totalItems} activity items are complete (${results.completenessPct}%). Incomplete items stay at 0 tCO2e and are not included in the calculated total.`,
+        : `${results.completeItems} of ${results.totalItems} activity items are complete (${results.completenessPct}%). Incomplete items are left uncalculated and are not counted as zero.`,
       y,
       pageWidth,
     );
@@ -675,7 +675,7 @@ async function buildExcel(state: InventoryState, results: InventoryResult, inclu
             Category: `${category.id} ${category.name}`,
             Item: item.label,
             Complete: item.complete ? "Yes" : "No",
-            tCO2e: item.tco2e,
+            tCO2e: item.complete ? item.tco2e : "Incomplete data",
             Working: item.steps.join("; "),
             Missing: item.missing.join("; "),
           })),

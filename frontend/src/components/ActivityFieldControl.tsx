@@ -47,11 +47,15 @@ export function ActivityFieldControl({
           onChange={(event) => onChange(event.target.value)}
         >
           <option value="">Select</option>
-          {field.options?.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
+          {(() => {
+            const options = field.options ?? [];
+            const preserved = value && !options.includes(value) ? [value, ...options] : options;
+            return preserved.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ));
+          })()}
         </select>
       ) : field.type === "textarea" ? (
         <textarea
