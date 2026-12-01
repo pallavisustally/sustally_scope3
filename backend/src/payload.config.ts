@@ -16,7 +16,7 @@ import { Reports } from "./collections/Reports";
 import { CommuteSurveys } from "./collections/CommuteSurveys";
 import { CommuteResponses } from "./collections/CommuteResponses";
 import { SupplierVerifications } from "./collections/SupplierVerifications";
-import { migrateWasteActivityRecords } from "./lib/waste-activity";
+import { migrateWasteActivityRecords } from "./lib/waste-migrate";
 import { seedEmissionFactors } from "./seed";
 
 const filename = fileURLToPath(import.meta.url);
